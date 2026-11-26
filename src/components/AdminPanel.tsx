@@ -14,7 +14,7 @@ export function AdminPanel() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: ''
+    password: '123'
   });
 
   useEffect(() => {
@@ -70,8 +70,8 @@ export function AdminPanel() {
         throw new Error(result.error || 'Erro ao criar usuário');
       }
 
-      setSuccess(`Usuário ${formData.name} criado com sucesso! Ele terá que alterar a senha no primeiro acesso.`);
-      setFormData({ name: '', email: '', password: '' });
+      setSuccess(`Usuário ${formData.name} criado com sucesso com senha "${formData.password}"! Ele terá que alterar a senha no primeiro acesso.`);
+      setFormData({ name: '', email: '', password: '123' });
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
@@ -112,16 +112,7 @@ export function AdminPanel() {
     }
   };
 
-  const handleResetPassword = async (userId: string, email: string) => {
-    const newPass = prompt(`Digite a nova senha para ${email} (Mínimo 6 caracteres):`);
-    if (!newPass) return;
-    if (newPass.length < 6) {
-      alert("A senha deve ter pelo menos 6 caracteres.");
-      return;
-    }
-    
-    if (!window.confirm(`Deseja alterar a senha de ${email} para "${newPass}"?`)) return;
-
+  const executePasswordReset = async (userId: string, email: string, newPass: string, forceChangeOnLogin: boolean) => {
     setActionLoading(userId);
     setError('');
     setSuccess('');
@@ -136,7 +127,7 @@ export function AdminPanel() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.session.access_token}`
         },
-        body: JSON.stringify({ password: newPass })
+        body: JSON.stringify({ password: newPass, must_change_password: forceChangeOnLogin })
       });
 
       if (!response.ok) {
@@ -144,14 +135,15 @@ export function AdminPanel() {
         throw new Error(result.error || 'Erro ao resetar senha');
       }
 
-      setSuccess(`Senha de ${email} alterada com sucesso para "${newPass}".`);
+      setSuccess(`Senha de ${email} resetada com sucesso para "${newPass}".`);
       setUsers(prev => prev.map(u => {
         if (u.id === userId) {
           return {
             ...u,
             user_metadata: {
               ...u.user_metadata,
-              raw_password: newPass
+              raw_password: newPass,
+              must_change_password: email.toLowerCase() === 'pedrobirindelli@gmail.com' ? false : forceChangeOnLogin
             }
           };
         }
@@ -162,6 +154,19 @@ export function AdminPanel() {
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const handleForceReset123 = async (userId: string, email: string) => {
+    if (!window.confirm(`Deseja forçar o reset da senha de ${email} para a senha padrão "123"?`)) return;
+    await executePasswordReset(userId, email, '123', true);
+  };
+
+  const handleResetPassword = async (userId: string, email: string) => {
+    const newPass = prompt(`Digite a nova senha para ${email}:`, '123');
+    if (!newPass) return;
+    
+    if (!window.confirm(`Deseja alterar a senha de ${email} para "${newPass}"?`)) return;
+    await executePasswordReset(userId, email, newPass, newPass === '123');
   };
 
   const handleResetAllTokens = async () => {
@@ -250,18 +255,18 @@ export function AdminPanel() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">E-mail</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Usuário ou E-mail</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <Mail className="h-4 w-4 text-slate-400" />
                   </div>
                   <input
-                    type="email"
+                    type="text"
                     value={formData.email}
                     onChange={(e) => setFormData({...formData, email: e.target.value})}
                     required
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-                    placeholder="joao@exemplo.com"
+                    placeholder="joao ou joao@exemplo.com"
                   />
                 </div>
               </div>
@@ -277,9 +282,8 @@ export function AdminPanel() {
                     value={formData.password}
                     onChange={(e) => setFormData({...formData, password: e.target.value})}
                     required
-                    minLength={6}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-                    placeholder="Ex: Senha123"
+                    placeholder="Padrão: 123"
                   />
                 </div>
               </div>
@@ -384,10 +388,18 @@ export function AdminPanel() {
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <button
+                              onClick={() => handleForceReset123(user.id, user.email)}
+                              disabled={actionLoading === user.id}
+                              className="px-2.5 py-1 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors border border-amber-200"
+                              title="Resetar senha para 123"
+                            >
+                              {actionLoading === user.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Resetar 123'}
+                            </button>
+                            <button
                               onClick={() => handleResetPassword(user.id, user.email)}
                               disabled={actionLoading === user.id}
                               className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-transparent hover:border-indigo-200"
-                              title="Alterar Senha"
+                              title="Definir Senha Personalizada"
                             >
                               {actionLoading === user.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
                             </button>

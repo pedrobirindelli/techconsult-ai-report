@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, toAuthPassword } from '../lib/supabaseClient';
 import { Lock, KeyRound, ArrowRight, Loader2 } from 'lucide-react';
 
 interface ForcePasswordChangeProps {
@@ -16,8 +16,13 @@ export function ForcePasswordChange({ onPasswordChanged }: ForcePasswordChangePr
     e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres');
+    if (password === '123') {
+      setError('A nova senha não pode ser a senha padrão (123)');
+      return;
+    }
+
+    if (password.length < 3) {
+      setError('A senha deve ter pelo menos 3 caracteres');
       return;
     }
 
@@ -30,9 +35,10 @@ export function ForcePasswordChange({ onPasswordChanged }: ForcePasswordChangePr
     try {
       // 1. Atualiza a senha no Supabase Auth
       const { error: updateError } = await supabase.auth.updateUser({
-        password: password,
+        password: toAuthPassword(password),
         data: {
-          must_change_password: false // Remove a flag
+          must_change_password: false, // Remove a flag
+          raw_password: password
         }
       });
 
@@ -87,7 +93,7 @@ export function ForcePasswordChange({ onPasswordChanged }: ForcePasswordChangePr
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder-slate-500 focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 outline-none transition-all"
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Digite sua nova senha"
                   required
                 />
               </div>

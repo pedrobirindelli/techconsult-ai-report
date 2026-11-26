@@ -574,7 +574,7 @@ export default function App() {
           >
             <Brain size={18} /> Comportamento
           </button>
-          {session.user.email === 'pedrobirindelli@gmail.com' && (
+          {isMasterAdmin && (
             <button
               onClick={() => setActiveTab('admin')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'admin' ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-white hover:bg-slate-800'}`}
